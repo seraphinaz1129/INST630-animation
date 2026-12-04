@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bouncing Ball | INST631</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 16px; font-family: system-ui, sans-serif; background: #f5f4fa; color: #302b44; }
+    main { max-width: 520px; margin: auto; }
+    h1 { font-size: 28px; margin: 0 0 6px; }
+    .subtitle { color: #716a82; margin: 0 0 20px; font-size: 14px; }
+    #container { width: 100%; height: 320px; position: relative; overflow: hidden; border: 1px solid #ddd9e8; border-radius: 12px; background-color: white; background-image: radial-gradient(#dedbe8 1px, transparent 1px); background-size: 16px 16px; }
+    #animate { width: 40px; height: 40px; border-radius: 50%; position: absolute; left: 0; top: 0; background-color: #8173a8; }
+    .info, .speed-label, .range-labels { display: flex; justify-content: space-between; gap: 12px; }
+    .info { margin: 12px 0 18px; color: #716a82; font-size: 13px; }
+    .controls { display: flex; gap: 8px; }
+    button { flex: 1; font: inherit; padding: 10px; border: 1px solid #d6d0e2; border-radius: 8px; background: white; color: #514564; cursor: pointer; }
+    #start { color: white; background: #61517f; border-color: #61517f; }
+    button:focus-visible, input:focus-visible { outline: 2px solid #61517f; outline-offset: 3px; }
+    .speed-label { margin-top: 22px; font-size: 14px; }
+    #speed { width: 100%; accent-color: #8173a8; margin: 12px 0; }
+    .range-labels { color: #716a82; font-size: 12px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Bouncing Ball</h1>
+  <p class="subtitle">An interactive JavaScript animation</p>
+  <div id="container"><div id="animate" aria-hidden="true"></div></div>
+  <div class="info">
+    <span id="status" role="status">● Ready</span>
+    <span id="count">Bounces: 0</span>
+  </div>
+  <div class="controls">
+    <button id="start">▶ Start</button>
+    <button id="pause">Ⅱ Pause</button>
+    <button id="reset">↺ Reset</button>
+  </div>
+  <div class="speed-label">
+    <label for="speed">Movement speed</label>
+    <output id="speedValue" for="speed">1.0×</output>
+  </div>
+  <input id="speed" type="range" min="0.5" max="3" step="0.1" value="1">
+  <div class="range-labels"><span>Slow</span><span>Fast</span></div>
+</main>
+<script>
+  const container = document.getElementById('container');
+  const ball = document.getElementById('animate');
+  const speedSlider = document.getElementById('speed');
+  const speedValue = document.getElementById('speedValue');
+  const status = document.getElementById('status');
+  const count = document.getElementById('count');
+  const colors = ['#8173a8', '#739589', '#c78e9e', '#7796b8', '#c1a16c'];
+
+  let x = 0, y = 0;
+  let vx = 150, vy = 110; // Pixels per second
+  let running = false;
+  let frameId = null;
+  let lastTime = null;
+  let bounces = 0;
+
+  function render() {
+    ball.style.left = x + 'px';
+    ball.style.top = y + 'px';
+    ball.style.backgroundColor = colors[bounces % colors.length];
+    count.textContent = 'Bounces: ' + bounces;
+  }
+
+  function animate(time) {
+    if (!running) return;
+
+    // Use elapsed time, not a fixed distance per frame.
+    // Cap large time gaps to avoid jumps after switching tabs.
+    const dt = lastTime === null ? 0 : Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+    const speed = Number(speedSlider.value);
+    x += vx * dt * speed;
+    y += vy * dt * speed;
+
+    const maxX = Math.max(0, container.clientWidth - ball.offsetWidth);
+    const maxY = Math.max(0, container.clientHeight - ball.offsetHeight);
+    let hit = false;
+
+    // Reverse horizontal direction at left and right boundaries.
+    if (x >= maxX) {
+      x = maxX;
+      vx = -Math.abs(vx);
+      hit = true;
+    } else if (x < 0) {
+      x = 0;
+      vx = Math.abs(vx);
+      hit = true;
+    }
+
+    // Reverse vertical direction at top and bottom boundaries.
+    if (y >= maxY) {
+      y = maxY;
+      vy = -Math.abs(vy);
+      hit = true;
+    } else if (y < 0) {
+      y = 0;
+      vy = Math.abs(vy);
+      hit = true;
+    }
+
+    if (hit) bounces++;
+    render();
+    frameId = requestAnimationFrame(animate);
+  }
+
+  function start() {
+    if (running) return; // Prevent multiple animation loops.
+    running = true;
+    lastTime = null;
+    status.textContent = '● Running';
+    frameId = requestAnimationFrame(animate);
+  }
+
+  function pause() {
+    running = false;
+    if (frameId !== null) cancelAnimationFrame(frameId);
+    frameId = null;
+    lastTime = null;
+    status.textContent = '● Paused';
+  }
+
+  function reset() {
+    pause();
+    x = 0; y = 0;
+    vx = 150; vy = 110;
+    bounces = 0;
+    speedSlider.value = 1;
+    speedValue.textContent = '1.0×';
+    status.textContent = '● Ready';
+    render();
+  }
+
+  document.getElementById('start').addEventListener('click', start);
+  document.getElementById('pause').addEventListener('click', pause);
+  document.getElementById('reset').addEventListener('click', reset);
+  speedSlider.addEventListener('input', () => {
+    speedValue.textContent = Number(speedSlider.value).toFixed(1) + '×';
+  });
+  window.addEventListener('resize', () => {
+    x = Math.min(x, Math.max(0, container.clientWidth - ball.offsetWidth));
+    y = Math.min(y, Math.max(0, container.clientHeight - ball.offsetHeight));
+    render();
+  });
+  render();
+</script>
+</body>
+</html>
